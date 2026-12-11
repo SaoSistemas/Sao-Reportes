@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SÃO · Gestión y Reportes</title>
+    <link rel="icon" type="image/png" href="/img.png">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Librería Excel y SDK de Google -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <link href="styles.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+</head>
+<body>
+
+<!-- PANTALLA DE LOGIN CORPORATIVA SÃO -->
+<div id="vista-login">
+    <div class="login-card-sao shadow-lg">
+        <!-- Lado Izquierdo: Branding / Logo SÃO -->
+        <div class="login-brand-side">
+            <div class="text-center p-4">
+                <div class="display-3 mb-2">🥐</div>
+                <h1 class="fw-bold text-white tracking-wide">SÃO</h1>
+                <p class="text-white-50 small">Medialunas &amp; Café · Panel Analítico Toteat</p>
+            </div>
+        </div>
+
+        <!-- Lado Derecho: Formularios de Acceso -->
+        <div class="login-form-side p-5 d-flex flex-column justify-content-center">
+            <div class="mb-4">
+                <h3 class="fw-bold text-dark">Iniciar Sesión</h3>
+                <p class="text-muted small">Accedé al panel de control de tu red de locales.</p>
+            </div>
+
+            <!-- Alerta de Error de Login (Muestra mensajes directos como "Este correo no se encuentra registrado") -->
+            <div id="loginErrorAlert" class="alert alert-danger d-none py-2 small fw-bold text-center rounded-pill mb-3" role="alert"></div>
+
+            <!-- Botón de Google Oficial -->
+            <div class="mb-3 d-flex justify-content-center">
+                <div id="g_id_onload"
+                     data-client_id="668039692715-scg7c6e9b2jva6td6gs7jabiol8o60gb.apps.googleusercontent.com"
+                     data-callback="manejarLoginGoogle"
+                     data-auto_prompt="false">
+                </div>
+                <div class="g_id_signin" data-type="standard" data-size="large" data-width="350" data-theme="outline" data-text="sign_in_with" data-shape="pill"></div>
+            </div>
+
+            <div class="divider-text text-center text-muted my-3 small position-relative">
+                <span class="bg-white px-2">o ingresá con correo</span>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold small text-secondary">Correo Electrónico</label>
+                <input type="email" id="loginEmail" class="form-control rounded-pill px-3 py-2" placeholder="hola@gmail.com">
+            </div>
+            <div class="mb-4">
+                <label class="form-label fw-bold small text-secondary">Contraseña</label>
+                <input type="password" id="loginPass" class="form-control rounded-pill px-3 py-2" placeholder="••••••••">
+            </div>
+            <button class="btn btn-dark w-100 py-2 fw-bold rounded-pill shadow-sm" onclick="realizarLogin()">Ingresar al Sistema</button>
+        </div>
+    </div>
+</div>
+
+<!-- CONTENEDOR PRINCIPAL DE LA APP -->
+<div class="wrapper d-none" id="appWrapper">
+    <!-- Menú lateral -->
+    <nav id="sidebar">
+        <div class="brand">
+            <span style="color:#53b3b3">S</span><span style="color:#eaae00">Ã</span><span style="color:#e56e0b">O</span>
+            <small>Medialunas &amp; Café</small>
+        </div>
+        <ul class="nav flex-column" id="sidebarNav">
+            <li><a href="#" class="nav-link active" onclick="cambiarVista('dashboard', this); return false;"><i class="bi bi-house-door"></i> Inicio</a></li>
+            <li><a href="#" class="nav-link" onclick="cambiarVista('matriz', this); return false;"><i class="bi bi-table"></i> Matriz analítica</a></li>
+            <li><a href="#" class="nav-link" onclick="cambiarVista('iva', this); return false;"><i class="bi bi-percent"></i> Reporte IVA</a></li>
+            <li><a href="#" class="nav-link" onclick="cambiarVista('resumen', this); return false;"><i class="bi bi-receipt"></i> Resumen de ventas</a></li>
+            <li><a href="#" class="nav-link" onclick="cambiarVista('analisis', this); return false;"><i class="bi bi-pie-chart"></i> Análisis de ventas</a></li>
+
+            <li><a href="#" class="nav-link" onclick="cambiarVista('chat', this); return false;"><i class="bi bi-chat-heart"></i> Asistente SÃO</a></li>
+            <li id="menuPersonalLi" class="d-none"><a href="#" class="nav-link" onclick="cambiarVista('personal', this); return false;"><i class="bi bi-people"></i> Gestión de Personal</a></li>
+        </ul>
+        <div class="side-foot">Red de Locales<br><span>Integración Toteat POS</span></div>
+    </nav>
+
+    <main id="content">
+        <header class="topbar d-flex justify-content-between align-items-center">
+            <h1 id="tituloVista">Buen día, equipo</h1>
+            <div class="d-flex align-items-center gap-3">
+                <span class="pill"><i class="bi bi-shop"></i> Ventas unificadas · Toteat</span>
+                <button id="btnSync" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold d-none" onclick="sincronizarAhora()">
+                    <i class="bi bi-arrow-repeat"></i> Actualizar datos
+                </button>
+                <button id="btnRefrescar" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold" onclick="refrescarPantalla()"><i class="bi bi-arrow-clockwise"></i> Refrescar</button>
+                <!-- Menú Desplegable de Perfil -->
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold dropdown-toggle d-flex align-items-center gap-2" type="button" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-person-circle fs-6"></i>
+                        <span id="nombreUsuarioBadge">Mi Perfil</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2" aria-labelledby="dropdownMenuButton" style="border-radius: 14px;">
+                        <li>
+                            <a class="dropdown-item py-2 fw-bold text-dark d-flex align-items-center gap-2" href="#" onclick="abrirModalCambiarPassword(); return false;">
+                                <i class="bi bi-key-fill text-warning"></i> Cambiar Clave
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li>
+                            <a class="dropdown-item py-2 fw-bold text-danger d-flex align-items-center gap-2" href="#" onclick="cerrarSesion(); return false;">
+                                <i class="bi bi-box-arrow-right"></i> Salir
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+            </div>
+        </header>
+
+        <!-- 1. INICIO (DASHBOARD) -->
+        <section id="vista-dashboard" class="vista-seccion">
+            <div class="hero">
+                <div>
+                    <h2>Reportes de Ventas SÃO</h2>
+                    <p>Monitoreá las ventas, el rendimiento operativo y la sincronización de los locales de la red SÃO a través de Toteat.</p>
+                    <button class="btn-sao" onclick="cambiarVista('matriz', document.querySelectorAll('#sidebarNav .nav-link')[1])">Ver matriz analítica</button>
+                </div>
+                <div class="hero-art" aria-hidden="true">🥐</div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap bg-white p-3 rounded shadow-sm border mb-3">
+                <label class="fw-bold small text-secondary mb-0">Desde:</label>
+                <input type="date" id="dashDesde" class="form-control form-control-sm w-auto">
+                <label class="fw-bold small text-secondary mb-0">Hasta:</label>
+                <input type="date" id="dashHasta" class="form-control form-control-sm w-auto">
+                <button class="btn-sao py-2 px-3" onclick="cargarKpis()"><i class="bi bi-arrow-clockwise"></i> Aplicar</button>
+            </div>
+            <div class="kpis">
+                <div class="kpi k1"><span>Facturación total (Toteat)</span><b id="kpiTotalVentas">$ 0,00</b><small>Actualizado en tiempo real</small></div>
+                <div class="kpi k2"><span>Locales monitoreados</span><b><em id="kpiLocales">0</em> Activos</b><small>Red SÃO</small></div>
+                <div class="kpi k3"><span>Tickets procesados</span><b id="kpiTotalTickets">0</b><small>Sincronización Cloud</small></div>
+            </div>
+            <div class="row g-3 mt-2">
+                <div class="col-lg-8"><div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:20px"><h6 class="fw-bold">Venta diaria<span class="text-muted small dash-rango"></span></h6><div style="position:relative;height:280px"><canvas id="chDashDiaria"></canvas></div></div></div>
+                <div class="col-lg-4"><div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:20px"><h6 class="fw-bold">Por canal<span class="text-muted small dash-rango"></span></h6><div style="position:relative;height:280px"><canvas id="chDashCanal"></canvas></div></div></div>
+                <div class="col-12"><div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:20px"><h6 class="fw-bold">Ranking de locales<span class="text-muted small dash-rango"></span></h6><div id="chDashLocalesWrap" style="position:relative;height:420px"><canvas id="chDashLocales"></canvas></div></div></div>
+            </div>
+        </section>
+
+        <!-- 2. MATRIZ ANALÍTICA -->
+        <section id="vista-matriz" class="vista-seccion d-none">
+            <div class="toteat-tabs-bar mb-3">
+                <button class="toteat-tab active" onclick="cambiarPeriodoToteat('anual', this)">Anual</button>
+                <button class="toteat-tab" onclick="cambiarPeriodoToteat('mensual', this)">Mensual</button>
+                <button class="toteat-tab" onclick="cambiarPeriodoToteat('semanal', this)">Semanal</button>
+                <button class="toteat-tab" onclick="cambiarPeriodoToteat('diario', this)">Diario</button>
+                <button class="toteat-tab" onclick="cambiarPeriodoToteat('ajustes', this)">Ajustes</button>
+            </div>
+
+            <div id="contenedorMatriz">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3 bg-white p-3 rounded shadow-sm border">
+                    <div class="d-flex align-items-center gap-3">
+                        <label class="fw-bold small text-secondary mb-0">Métrica:</label>
+                        <select id="metricaSelect" class="form-select w-auto fw-bold" onchange="cargarReporteMatriz()">
+                            <option value="venta">Venta</option>
+                            <option value="sin-impuestos">Venta Sin Impuestos</option>
+                            <option value="ordenes">Número de Órdenes</option>
+                            <option value="ticket-promedio">Ticket Promedio</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button class="btn-xls" onclick="exportarExcel()"><i class="bi bi-file-earmark-excel-fill"></i> XLS</button>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <label for="ordenSelect" class="form-label mb-0 fw-bold small text-muted">Ordenar por:</label>
+                        <select id="ordenSelect" class="form-select form-select-sm w-auto" onchange="cambiarOrdenMatriz(this)">
+                            <option value="alfabetico">Alfabético (A-Z)</option>
+                            <option value="mayor-menor">Mayor a Menor Total</option>
+                            <option value="menor-mayor">Menor a Mayor Total</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="table-responsive shadow-sm">
+                    <table class="table table-bordered align-middle mb-0" id="matrizTable">
+                        <thead>
+                        <tr id="tableHeaders">
+                            <th>Local</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                        <tr><td colspan="10" class="empty">Cargando datos de Toteat...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="hint mt-2">Matriz analítica de ventas sincronizada desde Toteat.</p>
+            </div>
+
+            <div id="contenedorAjustes" class="d-none">
+                <div class="card p-4 shadow-sm border-0 bg-white" style="max-width: 800px;">
+                    <h5 class="fw-bold mb-4 text-dark"><i class="bi bi-gear"></i> Configuración de Periodos y Locales</h5>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Fecha de Inicio</label>
+                            <input type="date" id="fechaInicio" class="form-control" value="2026-06-01">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">Fecha Final</label>
+                            <input type="date" id="fechaFin" class="form-control" value="2026-08-31">
+                        </div>
+                    </div>
+                    <h6 class="fw-bold mb-3">Locales a Mostrar en el Reporte</h6>
+                    <div class="list-group mb-4" id="localesChecklist"></div>
+                    <div>
+                        <button class="btn btn-danger fw-bold px-4 rounded-pill" onclick="aplicarAjustes()"><i class="bi bi-arrow-clockwise"></i> Refrescar Datos</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. ASISTENTE IA -->
+        <section id="vista-chat" class="vista-seccion d-none">
+            <div class="chat-card">
+                <div class="chat-head"><i class="bi bi-chat-heart-fill"></i> Asistente SÃO</div>
+                <div class="chat-body" id="chatContainer">
+                    <div class="msg bot">¡Hola! Soy tu asistente analítico de SÃO. ¿Qué dato de Toteat querés consultar hoy?</div>
+                </div>
+                <div class="chat-foot">
+                    <input type="text" id="chatInput" placeholder="Escribí tu consulta…" onkeypress="if(event.key==='Enter')enviarChatSeccion()">
+                    <button class="btn-sao" onclick="enviarChatSeccion()" aria-label="Enviar"><i class="bi bi-send"></i></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. GESTIÓN DE PERSONAL -->
+        <section id="vista-personal" class="vista-seccion d-none">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2 class="fw-bold" style="color: #2c2522;">Personal</h2>
+                    <p class="text-muted small">Administración de usuarios y control de acceso por locales</p>
+                </div>
+                <button class="btn btn-dark rounded-pill px-4 fw-bold" onclick="abrirModalUsuario()"><i class="bi bi-plus-lg"></i> Invitar Usuario</button>
+            </div>
+            <div class="card border-0 shadow-sm p-4 bg-white" style="border-radius: 16px;">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                        <tr class="text-muted small">
+                            <th>Acciones</th>
+                            <th>Usuario</th>
+                            <th>Email</th>
+                            <th>Perfil</th>
+                            <th>Locales Permitidos</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tablaPersonalBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="vista-iva" class="vista-seccion d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3 bg-white p-3 rounded shadow-sm border">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <label class="fw-bold small text-secondary mb-0">Desde:</label>
+                    <input type="date" id="ivaDesde" class="form-control form-control-sm w-auto" value="2026-06-01">
+                    <label class="fw-bold small text-secondary mb-0">Hasta:</label>
+                    <input type="date" id="ivaHasta" class="form-control form-control-sm w-auto" value="2026-08-31">
+                    <button class="btn-sao py-2 px-3" onclick="cargarReporteIva()"><i class="bi bi-arrow-clockwise"></i> Calcular</button>
+                    <button class="btn btn-outline-dark btn-sm rounded-pill px-3 fw-bold" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#ivaLocalesPanel">
+                        <i class="bi bi-shop"></i> Locales <span id="ivaLocalesContador"></span>
+                    </button>
+                </div>
+                <button class="btn-xls" onclick="exportarExcelIva()"><i class="bi bi-file-earmark-excel-fill"></i> XLS</button>
+            </div>
+
+            <div class="collapse mb-3" id="ivaLocalesPanel">
+                <div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:16px">
+                    <div class="d-flex gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectorLocalesTodos('iva', true)">Marcar todos</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectorLocalesTodos('iva', false)">Desmarcar todos</button>
+                    </div>
+                    <div class="row g-2" id="ivaLocalesChecklist"></div>
+                </div>
+            </div>
+
+            <div id="ivaAviso" class="alert alert-warning small d-none"></div>
+
+            <div class="kpis mb-4">
+                <div class="kpi k1"><span>IVA 10,5%</span><b id="kpiIva105">$ 0,00</b><small id="kpiVenta105">Vendido con IVA: $ 0,00</small></div>
+                <div class="kpi k3"><span>IVA 21%</span><b id="kpiIva21">$ 0,00</b><small id="kpiVenta21">Vendido con IVA: $ 0,00</small></div>
+                <div class="kpi k2"><span>IVA total (según Toteat)</span><b id="kpiIvaTotal">$ 0,00</b><small id="kpiVentaNeta">Venta neta (sin IVA): $ 0,00</small></div>
+                <div class="kpi k1"><span>IVA de ventas fiscalizadas</span><b id="kpiIvaFiscal">$ 0,00</b><small id="kpiIvaFiscalNota">Excluye el IVA de medios no fiscalizados</small></div>
+            </div>
+
+            <div class="table-responsive shadow-sm tabla-scroll">
+                <table class="table table-bordered align-middle mb-0" id="ivaTable">
+                    <thead>
+                    <tr>
+                        <th>Local</th>
+                        <th>10,5% · Con IVA</th><th>10,5% · Neto</th><th>10,5% · IVA</th>
+                        <th>21% · Con IVA</th><th>21% · Neto</th><th>21% · IVA</th>
+                        <th>Sin IVA · Venta</th>
+                        <th>IVA total</th><th>IVA no fiscal</th><th>IVA fiscalizado</th>
+                    </tr>
+                    </thead>
+                    <tbody id="ivaTableBody">
+                    <tr><td colspan="11" class="empty">Elegí un rango y tocá Calcular.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card border-0 shadow-sm p-4 bg-white" style="border-radius:20px">
+                <h6 class="fw-bold mb-3">Cómo se reparte la venta de cada local</h6>
+                <div class="iva-leyenda mb-3">
+                    <span><i class="iva-dot b105"></i> 10,5%</span>
+                    <span><i class="iva-dot b21"></i> 21%</span>
+                </div>
+                <div id="ivaBarras"></div>
+            </div>
+            <p class="hint mt-2">El IVA es el que Toteat calcula en cada producto vendido. "No fiscal" es la parte cobrada con medios de pago no fiscalizados (ej. Efectivo Efectivo).</p>
+        </section>
+
+        <section id="vista-resumen" class="vista-seccion d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3 bg-white p-3 rounded shadow-sm border">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <label class="fw-bold small text-secondary mb-0">Desde:</label>
+                    <input type="date" id="resDesde" class="form-control form-control-sm w-auto" value="2026-06-01">
+                    <label class="fw-bold small text-secondary mb-0">Hasta:</label>
+                    <input type="date" id="resHasta" class="form-control form-control-sm w-auto" value="2026-08-31">
+                    <button class="btn-sao py-2 px-3" onclick="cargarResumenVentas()"><i class="bi bi-arrow-clockwise"></i> Calcular</button>
+                    <button class="btn btn-outline-dark btn-sm rounded-pill px-3 fw-bold" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#resLocalesPanel">
+                        <i class="bi bi-shop"></i> Locales <span id="resLocalesContador"></span>
+                    </button>
+                </div>
+                <button class="btn-xls" onclick="exportarExcelResumen()"><i class="bi bi-file-earmark-excel-fill"></i> XLS</button>
+            </div>
+
+            <div class="collapse mb-3" id="resLocalesPanel">
+                <div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:16px">
+                    <div class="d-flex gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectorLocalesTodos('res', true)">Marcar todos</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectorLocalesTodos('res', false)">Desmarcar todos</button>
+                    </div>
+                    <div class="row g-2" id="resLocalesChecklist"></div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm p-4 bg-white h-100" style="border-radius:20px">
+                        <h6 class="fw-bold mb-3">Resumen de ventas <span class="text-muted small">(como en Toteat)</span></h6>
+                        <div id="resumenListaToteat"></div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm p-4 bg-white h-100" style="border-radius:20px">
+                        <h6 class="fw-bold mb-3">Solo ventas fiscalizadas <span class="text-muted small">(nuestra operatoria)</span></h6>
+                        <div id="resumenListaFiscal"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive shadow-sm">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                    <tr><th>Forma de pago</th><th>Fiscalizado</th><th>Cobrado</th><th>% del total</th><th>Transacciones</th></tr>
+                    </thead>
+                    <tbody id="resumenMediosBody">
+                    <tr><td colspan="5" class="empty">Elegí un rango y tocá Calcular.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="hint mt-2">Los importes por forma de pago son lo efectivamente cobrado (incluyen propina si la hubo).</p>
+        </section>
+        <!-- 5. ANÁLISIS DE VENTAS -->
+        <section id="vista-analisis" class="vista-seccion d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3 bg-white p-3 rounded shadow-sm border">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <label class="fw-bold small text-secondary mb-0">Desde:</label>
+                    <input type="date" id="anaDesde" class="form-control form-control-sm w-auto">
+                    <label class="fw-bold small text-secondary mb-0">Hasta:</label>
+                    <input type="date" id="anaHasta" class="form-control form-control-sm w-auto">
+                    <button class="btn-sao py-2 px-3" onclick="cargarAnalisis()"><i class="bi bi-arrow-clockwise"></i> Calcular</button>
+                    <button class="btn btn-outline-dark btn-sm rounded-pill px-3 fw-bold" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#anaLocalesPanel">
+                        <i class="bi bi-shop"></i> Locales <span id="anaLocalesContador"></span>
+                    </button>
+                </div>
+                <button class="btn-xls" onclick="exportarExcelAnalisis()"><i class="bi bi-file-earmark-excel-fill"></i> XLS Completo</button>
+            </div>
+
+            <div class="collapse mb-3" id="anaLocalesPanel">
+                <div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:16px">
+                    <div class="d-flex gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectorLocalesTodos('ana', true)">Marcar todos</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectorLocalesTodos('ana', false)">Desmarcar todos</button>
+                    </div>
+                    <div class="row g-2" id="anaLocalesChecklist"></div>
+                </div>
+            </div>
+
+            <!-- TOP 15 PRODUCTOS -->
+            <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+                <h5 class="fw-bold mb-0">Top 15 Productos más vendidos</h5>
+                <select id="anaTopOrden" class="form-select form-select-sm w-auto" onchange="mostrarAnalisisFiltrado()">
+                    <option value="unidades">Por unidades</option>
+                    <option value="monto">Por monto</option>
+                </select>
+            </div>
+
+            <!-- CANALES DE VENTA -->
+            <h5 class="fw-bold mb-3">Canales de Venta</h5>
+            <div class="table-responsive shadow-sm mb-4">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead><tr><th>Canal</th><th>Tickets</th><th>Monto</th><th>% del total</th></tr></thead>
+                    <tbody id="anaCanalesBody"><tr><td colspan="4" class="empty">Calculando…</td></tr></tbody>
+                </table>
+            </div>
+
+            <!-- NOTAS DE CRÉDITO Y CONSUMO PERSONAL -->
+            <div class="row g-3 mb-4">
+                <div class="col-lg-6">
+                    <h6 class="fw-bold mb-3">Notas de Crédito</h6>
+                    <div class="table-responsive shadow-sm">
+                        <table class="table table-bordered align-middle mb-0">
+                            <thead><tr><th>Local</th><th>Cantidad</th><th>Monto</th></tr></thead>
+                            <tbody id="anaNcBody"><tr><td colspan="3" class="empty">Calculando…</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <h6 class="fw-bold mb-3">Consumo Personal</h6>
+                    <div class="table-responsive shadow-sm">
+                        <table class="table table-bordered align-middle mb-0">
+                            <thead><tr><th>Local</th><th>Cantidad</th><th>Monto</th></tr></thead>
+                            <tbody id="anaCpBody"><tr><td colspan="3" class="empty">Calculando…</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DESCUENTOS -->
+            <h5 class="fw-bold mb-3">Descuentos</h5>
+            <div class="kpis mb-3">
+                <div class="kpi k1"><span>Total descontado</span><b id="anaKpiDescTotal">$ 0,00</b><small>Sin consumo personal</small></div>
+                <div class="kpi k2"><span>Cantidad de descuentos</span><b id="anaKpiDescCant">0</b><small>Cobros con descuento</small></div>
+                <div class="kpi k3"><span>Descuento promedio</span><b id="anaKpiDescProm">$ 0,00</b><small>Por cobro</small></div>
+            </div>
+            <div class="row g-3 mb-4">
+                <div class="col-lg-7">
+                    <div class="table-responsive shadow-sm">
+                        <table class="table table-bordered align-middle mb-0">
+                            <thead><tr><th>Motivo</th><th>Cantidad</th><th>Monto</th><th>% del total</th><th>Promedio</th></tr></thead>
+                            <tbody id="anaDescBody"><tr><td colspan="5" class="empty">Calculando…</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="card border-0 shadow-sm p-3 bg-white h-100" style="border-radius:20px">
+                        <div style="position:relative;height:280px"><canvas id="chDescTorta"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CATEGORÍAS -->
+            <h5 class="fw-bold mb-3">Ventas por categoría</h5>
+            <div class="row g-3 mb-4">
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:20px">
+                        <h6 class="fw-bold">Por monto</h6>
+                        <div style="position:relative;height:260px"><canvas id="chCatMonto"></canvas></div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm p-3 bg-white" style="border-radius:20px">
+                        <h6 class="fw-bold">Por unidades</h6>
+                        <div style="position:relative;height:260px"><canvas id="chCatCant"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HORAS -->
+            <h5 class="fw-bold mb-3">Venta por hora</h5>
+            <div class="card border-0 shadow-sm p-3 bg-white mb-2" style="border-radius:20px">
+                <div style="position:relative;height:320px"><canvas id="chHoras"></canvas></div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Chat flotante (Globito) -->
+<div id="chatWidgetContainer">
+    <button id="chatToggleBtn" onclick="toggleChatFlotante()" aria-label="Abrir asistente"><i class="bi bi-chat-dots-fill fs-4"></i></button>
+    <div id="chatPopupCard" class="d-none">
+        <div class="chat-head">Asistente SÃO <button class="btn-close btn-close-white" onclick="toggleChatFlotante()"></button></div>
+        <div class="modal-body small p-2" id="popupChatMsgs" style="height:250px; overflow-y:auto;">
+            <div class="msg bot">¡Hola! ¿En qué te ayudo con las ventas de Toteat?</div>
+        </div>
+        <div class="chat-foot">
+            <input type="text" id="popupInput" placeholder="Preguntá algo…" onkeypress="if(event.key==='Enter')enviarPopupIA()">
+            <button class="btn-sao" onclick="enviarPopupIA()" aria-label="Enviar"><i class="bi bi-send"></i></button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL INVITAR / CREAR USUARIO -->
+<div class="modal fade" id="modalUsuario" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+            <div class="modal-header text-white" style="background-color: #2c2522;">
+                <h5 class="modal-title fw-bold" style="color: #e8a817;"><i class="bi bi-envelope-fill"></i> Invitar Nuevo Usuario</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small">Nombre de Usuario</label>
+                        <input type="text" id="formUsername" class="form-control" placeholder="Ej: marcos">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small">Correo Electrónico (para invitación y Google)</label>
+                        <input type="email" id="formEmail" class="form-control" placeholder="marcos@gmail.com">
+                    </div>
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="formEsAdmin" onchange="toggleAdminLocales(this.checked)">
+                    <label class="form-check-label fw-bold small text-dark" for="formEsAdmin">¿Es Administrador / Dueño? (Acceso total)</label>
+                </div>
+                <div id="contenedorLocalesAsignables">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label fw-bold small text-muted mb-0">Locales Permitidos:</label>
+                        <input type="text" id="buscadorLocalesModal" class="form-control form-control-sm w-50" placeholder="Filtrar locales..." oninput="filtrarLocalesModal(this.value)">
+                    </div>
+                    <div class="row g-2 p-2 bg-white rounded border" id="checklistFormLocales" style="max-height: 180px; overflow-y: auto;"></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pb-3 bg-light">
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-dark rounded-pill px-4 fw-bold" onclick="guardarUsuario()">Enviar Invitación</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE CONFIRMACIÓN ELIMINAR USUARIO -->
+<div class="modal fade" id="modalConfirmarEliminar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+            <div class="modal-header text-white" style="background-color: #2c2522;">
+                <h5 class="modal-title fw-bold" style="color: #e8a817;"><i class="bi bi-exclamation-triangle-fill"></i> Confirmar Acción</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 text-dark text-center bg-light" style="font-size: 1.05rem;">
+                <p class="mb-0">¿Estás seguro de que deseas eliminar este usuario?</p>
+            </div>
+            <div class="modal-footer border-0 pb-3 bg-light d-flex justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger rounded-pill px-4 fw-bold" onclick="confirmarEliminacionUsuario()">Eliminar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CAMBIAR CONTRASEÑA -->
+<div class="modal fade" id="modalCambiarPassword" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+            <div class="modal-header text-white" style="background-color: #2c2522;">
+                <h5 class="modal-title fw-bold" style="color: #e8a817;"><i class="bi bi-shield-lock-fill"></i> Modificar Contraseña</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <div class="mb-3">
+                    <label class="form-label fw-bold small">Contraseña Actual</label>
+                    <input type="password" id="passActual" class="form-control" placeholder="••••••••">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold small">Nueva Contraseña</label>
+                    <input type="password" id="passNueva" class="form-control" placeholder="••••••••">
+                    <div class="form-text text-muted small px-2 mt-1">
+                        <i class="bi bi-info-circle"></i> Debe tener <strong>al menos 8 caracteres</strong>.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pb-3 bg-light">
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-dark rounded-pill px-4 fw-bold" onclick="enviarCambioPassword()">Actualizar Clave</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE NOTIFICACIONES SÃO -->
+<div class="modal fade" id="saoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+            <div class="modal-header text-white" style="background-color: #2c2522;">
+                <h5 class="modal-title fw-bold" style="color: #e8a817;"><i class="bi bi-info-circle-fill"></i> SÃO Asistente</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 text-dark" id="saoModalBody" style="background-color: #fbf9f5; font-size: 1.05rem;"></div>
+            <div class="modal-footer border-0 pb-3" style="background-color: #fbf9f5;">
+                <button type="button" class="btn-sao px-4 py-2" data-bs-dismiss="modal">Entendido</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="app.js"></script>
+<script src="analisis.js"></script>
+</body>
+</html>
